@@ -1,0 +1,40 @@
+name: Vérification logements Crous
+
+on:
+  schedule:
+    # Toutes les 10 minutes. GitHub peut retarder un peu l'exécution en cas
+    # de forte charge, ce n'est pas exact à la seconde mais c'est fiable.
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}  # permet de lancer manuellement depuis l'onglet Actions
+
+permissions:
+  contents: write  # nécessaire pour que le bot sauvegarde seen_ids.json
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installation de Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installation des dépendances
+        run: pip install requests beautifulsoup4
+
+      - name: Vérification des logements
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python crous_bot.py --once
+
+      - name: Sauvegarde de l'état (logements déjà vus)
+        run: |
+          git config user.name "crous-bot"
+          git config user.email "crous-bot@users.noreply.github.com"
+          git add seen_ids.json
+          git diff --staged --quiet || git commit -m "Mise à jour de l'état des logements vus"
+          git push
